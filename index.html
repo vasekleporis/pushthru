@@ -1964,7 +1964,7 @@ const store = { ref: null, tried: false };
 // Inside Claude the app saves to the Claude account. On its own website it uses Firebase instead.
 const FB_CFG = { apiKey: 'AIzaSyAOaXdJHlBlcXYWXzHTXbbxdlHbts_BigQ', authDomain: 'pushthru-63dcf.firebaseapp.com', projectId: 'pushthru-63dcf', storageBucket: 'pushthru-63dcf.firebasestorage.app', messagingSenderId: '1014435266866', appId: '1:1014435266866:web:0a67dfad6362274816572b' };
 const HOSTED = typeof location !== 'undefined' && (/github\.io$/.test(location.hostname) || /[?&]fb=1/.test(location.search));
-const fb = { ready: false, user: null, auth: null, db: null, busy: false, err: '' };
+const fb = { ready: false, user: null, auth: null, db: null, busy: false, err: '', go: false };
 const KEEP_WEEKS = 20;
 
 function localLoad() { try { const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
@@ -2218,6 +2218,7 @@ async function initFirebase() {
     const v = 'https://www.gstatic.com/firebasejs/10.12.2/';
     await loadScript(v + 'firebase-app-compat.js');
     await Promise.all([loadScript(v + 'firebase-auth-compat.js'), loadScript(v + 'firebase-firestore-compat.js')]);
+    try { fb.go = sessionStorage.getItem('pt-go') === '1'; } catch (e) { /* ignore */ }
     firebase.initializeApp(FB_CFG);
     fb.auth = firebase.auth(); fb.db = firebase.firestore(); fb.ready = true;
     fb.auth.getRedirectResult().catch(e => { fb.err = e.code || 'error'; render(); });
@@ -2233,7 +2234,9 @@ async function initFirebase() {
       try {
         const snap = await d.get();
         const x = snap.exists ? snap.data() : null;
-        syncRemote(ref, x && x.json ? JSON.parse(x.json) : null); render();
+        syncRemote(ref, x && x.json ? JSON.parse(x.json) : null);
+        if (fb.go && !S.profile && !S.ui.onb) startOnb(false);
+        fb.go = false; try { sessionStorage.removeItem('pt-go'); } catch (e) { /* ignore */ } render();
       } catch (e) { fb.err = 'load'; store.ref = ref; render(); }
     });
     render();
@@ -2353,9 +2356,11 @@ function viewWelcome() {
     <div class="welcome-in">
       <h1><img class="wm-welcome" src="wordmark-white.png" alt="PushThru"></h1>
       <p class="lede">Train for your sport.</p>
-      <button class="btn block" data-a="start" id="btn-start">Build my plan</button>
+      ${HOSTED && !fb.user ? `<button class="btn block" data-a="fb-go" ${fb.ready && !fb.busy ? '' : 'disabled'}>${fb.busy ? 'Signing in…' : 'Continue with Google'}</button>
       <button class="btn ghost block" data-a="example">See an example</button>
-      ${HOSTED && !fb.user ? `<button class="btn ghost block" data-a="fb-in" ${fb.ready ? '' : 'disabled'}>I already have a plan · Sign in</button>` : ''}
+      <button class="btn ghost block" data-a="start" id="btn-start">Continue without an account</button>
+      ${fb.err ? `<p class="small" style="color:#C9CEC8">${fb.err === 'offline' ? "Can't connect right now. Check your internet and reload." : "Sign-in didn't work. Try again, or open the link in Chrome or Safari."}</p>` : ''}` : `<button class="btn block" data-a="start" id="btn-start">Build my plan</button>
+      <button class="btn ghost block" data-a="example">See an example</button>`}
     </div>
   </section>`;
 }
@@ -3755,6 +3760,7 @@ document.addEventListener('click', e => {
   const o = S.ui.onb;
   switch (a) {
     case 'fb-in': fbSignIn(); break;
+    case 'fb-go': fb.go = true; try { sessionStorage.setItem('pt-go', '1'); } catch (e) { /* ignore */ } fbSignIn(); break;
     case 'fb-out': if (fb.auth) fb.auth.signOut(); break;
     case 'start':
       if (S.profile && S.profile.example) restoreBackup();
