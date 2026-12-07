@@ -745,6 +745,7 @@ const KIT_PRESET = { full: KIT.map(x => x.k), basic: ['dumbbells', 'bench', 'ban
 const kitOf = p => Array.isArray(p.kit) ? p.kit : KIT_PRESET[p.equip] || KIT_PRESET.full;
 const kitSet = p => new Set(kitOf(p).flatMap(k => (KIT.find(x => x.k === k) || { has: [] }).has));
 const eqOk = (eq, have) => String(eq || 'Bodyweight').split(',').map(x => x.trim()).filter(Boolean).every(x => ALWAYS_EQ.has(x) || have.has(x));
+// Intermediate and up start their lifts loaded (7 Dec): only beginners start one level lower in their first phase.
 const START_LEVEL = [1, 2, 3];
 const EXP_LABEL = ['Under 6 months', '6 months to 2 years', 'Over 2 years'];
 const PLYO_LABEL = ['None or very little', 'Some', 'A lot'];
@@ -1214,7 +1215,7 @@ function ctxFor(p, week, st) {
   if (st.ease || st.spike || st.deload || st.comeback) big = Math.max(2, big - 1);
   const plyo = plyoOf(p);
   return { p, week, phases, phase, wp: week - phase.start, exp: p.exp, plyo, rank: EQ_RANK[p.equip], have: kitSet(p), // First phase one level lower to learn the exercises, except for experienced athletes (2+ years) starting in season.
-    level: Math.max(1, START_LEVEL[p.exp] - (phase.idx === 0 && !(phase.kind === 'in' && p.exp >= 2) ? 1 : 0)), jlevel: Math.max(1, START_LEVEL[plyo] - (phase.idx === 0 && !(phase.kind === 'in' && plyo >= 2) ? 1 : 0)), levels: st.levels || {},
+    level: Math.max(1, START_LEVEL[p.exp] - (phase.idx === 0 && p.exp < 1 ? 1 : 0)), jlevel: Math.max(1, START_LEVEL[plyo] - (phase.idx === 0 && !(phase.kind === 'in' && plyo >= 2) ? 1 : 0)), levels: st.levels || {},
     inj: new Set([...p.injuries, ...pain]), pain, ease: !!st.ease || bigGame, spike: !!st.spike, deload: !!st.deload, comeback: !!st.comeback, season: phase.kind, dev, breakWeek, bigGame, transition, foundation: inFoundation(p, week), tier: liftTier(p), big, need: st.need || null, weak: st.weak || null,
     likes: new Set(st.likes || []), dislikes: new Set(st.dislikes || []), timeOver: !!st.timeOver, hardWeek: !!st.hardWeek };
 }
