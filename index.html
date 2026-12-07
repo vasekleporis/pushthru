@@ -1191,7 +1191,8 @@ function weekFlags(checkins, week, today) {
     if (!x || x.light || x.done < x.planned) break;
     streak++;
   }
-  return { deload: !comeback && streak >= 3, comeback };
+  // No planned lighter weeks (decided 7 Dec): inconsistent athletes rarely need one. Only the comeback after missed weeks stays.
+  return { deload: false, comeback };
 }
 
 // st (optional): { levels: {category: {lv, clean}}, pain: [areas reported at the last check-in], ease: last week felt too hard }
@@ -1210,12 +1211,11 @@ function ctxFor(p, week, st) {
   let big = phase.kind === 'in' && !dev ? 2 : 3;
   if (bigGame) big = Math.max(2, big - 1);
   // Base block: every 4th week is lighter.
-  const baseDeload = phase.method === 'base' && (week - phase.start + 1) % 4 === 0;
-  if (st.ease || st.spike || st.deload || st.comeback || baseDeload) big = Math.max(2, big - 1);
+  if (st.ease || st.spike || st.deload || st.comeback) big = Math.max(2, big - 1);
   const plyo = plyoOf(p);
   return { p, week, phases, phase, wp: week - phase.start, exp: p.exp, plyo, rank: EQ_RANK[p.equip], have: kitSet(p), // First phase one level lower to learn the exercises, except for experienced athletes (2+ years) starting in season.
     level: Math.max(1, START_LEVEL[p.exp] - (phase.idx === 0 && !(phase.kind === 'in' && p.exp >= 2) ? 1 : 0)), jlevel: Math.max(1, START_LEVEL[plyo] - (phase.idx === 0 && !(phase.kind === 'in' && plyo >= 2) ? 1 : 0)), levels: st.levels || {},
-    inj: new Set([...p.injuries, ...pain]), pain, ease: !!st.ease || bigGame, spike: !!st.spike, deload: !!st.deload || baseDeload, comeback: !!st.comeback, season: phase.kind, dev, breakWeek, bigGame, transition, foundation: inFoundation(p, week), tier: liftTier(p), big, need: st.need || null, weak: st.weak || null,
+    inj: new Set([...p.injuries, ...pain]), pain, ease: !!st.ease || bigGame, spike: !!st.spike, deload: !!st.deload, comeback: !!st.comeback, season: phase.kind, dev, breakWeek, bigGame, transition, foundation: inFoundation(p, week), tier: liftTier(p), big, need: st.need || null, weak: st.weak || null,
     likes: new Set(st.likes || []), dislikes: new Set(st.dislikes || []), timeOver: !!st.timeOver, hardWeek: !!st.hardWeek };
 }
 const levelOf = (c, cat) => (c.levels[cat] && c.levels[cat].lv) || (JUMP_CATS.has(cat) ? c.jlevel : c.level);
@@ -3673,7 +3673,7 @@ function coPreview(o) {
   const pr = prescOf(o);
   if (!pr) return 'Uses the general rule for this kind of exercise.';
   const rest = pr.rest ? ` · rest ${fmtRest(pr.rest)}` : '';
-  return `Off season ${rxFromP(pr, { season: 'off' })} · in season ${rxFromP(pr, { season: 'in' })} · lighter week ${rxFromP(pr, { season: 'off', deload: true })}${rest}`;
+  return `Off season ${rxFromP(pr, { season: 'off' })} · in season ${rxFromP(pr, { season: 'in' })}${rest}`;
 }
 function viewCoach() {
   const st = S.ui.coach, cat = st.cat, lv = st.level, dr = coDraft(cat), opts = dr.levels[lv];
