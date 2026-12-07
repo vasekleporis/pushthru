@@ -2665,7 +2665,6 @@ function viewTodayFor(preview) {
   <section class="today-top">
     ${p.example ? '' : `<div class="wk-nav"><button class="wk-b" data-a="vweek" data-v="-1" aria-label="Previous week" ${S.week <= 1 ? 'disabled' : ''}>‹</button><span><b>${esc(fmtDay(dayDate(S.week, 0)))} – ${esc(fmtDay(dayDate(S.week, 6)))}</b></span><button class="wk-b" data-a="vweek" data-v="1" aria-label="Next week" ${S.week >= MAX_WEEK ? 'disabled' : ''}>›</button></div>`}
     <ul class="wstrip" aria-label="Week ${S.week}">${strip}</ul>
-    ${logging ? `<button class="ci-pill" data-a="ready-open"><span><span class="mono">${rd ? 'Feeling ' + rdAvg + '/5' : 'Week ' + S.week}</span>${rd ? esc(modeInfo[1]) : 'How do you feel?'}</span>${ICON.arrow}</button>` : ''}
     ${logging ? `<div class="rings">${ring(fin + '/' + w.days.length, fin / w.days.length, 'This week')}${ring(String(stk), stk / 4, 'Week streak')}${ring(rd ? rdAvg + '/5' : '–', rd ? rdAvg / 5 : 0, 'Ready')}</div>` : ''}
     <div class="hero2">
       <div>
