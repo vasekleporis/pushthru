@@ -2382,7 +2382,8 @@ const STEPS = [
   { id: 'equip', q: 'What equipment do you have?', type: 'kit' },
   { id: 'injuries', q: 'Any injuries now or in the last 6 months?', type: 'multi' },
   { id: 'goal', q: "What's your main goal?", type: 'one', opts: GOALS.map(g => [g, g]) },
-  { id: 'ranking', q: 'Rank what matters most right now', type: 'rank' },
+  // Hidden: one main goal is enough. The ranking is still set behind the scenes (main goal first, then the sport's defaults).
+  { id: 'ranking', q: 'Rank what matters most right now', type: 'rank', when: () => false },
   { id: 'safety', q: 'Before you start', type: 'safety' }
 ];
 const stepsFor = d => STEPS.filter(s => !s.when || s.when(d));
@@ -3956,8 +3957,7 @@ function viewProfile() {
     ['Gym days', p.days + (p.days === 1 ? ' day' : ' days') + ' a week'],
     ['Equipment', (() => { const k = kitOf(p); return k.length === KIT.length ? 'Full gym (everything)' : k.length ? KIT.filter(x => k.includes(x.k)).map(x => x.label).join(', ') : 'Bodyweight only'; })()],
     ['Injuries', p.injuries.length ? p.injuries.map(cap).join(', ') : 'None'],
-    ['Main goal', p.goal],
-    ['Top priorities', normRank(p.ranking).filter(q => q !== DUR_Q).slice(0, 3).map((q, i) => (i + 1) + '. ' + ql(q)).join('  ')]
+    ['Main goal', p.goal]
   ];
   const saveLine = p.example ? 'The example athlete is never saved.' :
     S.saveState === 'account' ? (HOSTED ? `Your plan is saved to your Google account${fb.user && fb.user.email ? ' (' + fb.user.email + ')' : ''}, so it follows you to other devices.` : 'Your plan is saved to your Claude account, so it follows you to other devices.') :
