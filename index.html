@@ -940,11 +940,13 @@ const T = {
   ] },
   // Short power session: the day before a game, and the third day of a muscle-building block. About 30 minutes, nothing that makes you sore.
   primer: { name: 'Power', blocks: [
-    { L: 'A', title: 'Prep', slots: [{ pool: MOB, n: 2, kind: 'mob' }, { cats: ['Calves & ankles'], n: 1, kind: 'dur', lv: 1 }] },
+    { L: 'A', title: 'Prep', slots: [{ pool: MOB, n: 2, kind: 'mob' }] },
     { L: 'B', title: 'Plyometrics & sprints', slots: [{ cats: ['Pogos & ankle stiffness'], n: 1, kind: 'twitch' }, { cats: ['Acceleration'], n: 1, kind: 'accel' }] },
     { L: 'C', title: 'Jumps', slots: [{ cats: ['Vertical jumps'], n: 1, kind: 'plyo' }] },
     { L: 'D', title: 'Loaded power', slots: [{ cats: ['Vertical power (loaded)'], n: 1, kind: 'power' }] },
-    { L: 'E', title: 'Upper-body power', slots: [{ cats: ['Upper-body power', 'Rotational power'], n: 1, kind: 'upow', cycle: 'upow' }] }
+    { L: 'E', title: 'Upper-body power', slots: [{ cats: ['Upper-body power', 'Rotational power'], n: 1, kind: 'upow', cycle: 'upow' }] },
+    // Calves at the end, not in the prep: tired calves before jumps take away from the jumps.
+    { L: 'F', title: 'Calves', slots: [{ cats: ['Calves & ankles'], n: 1, kind: 'dur', lv: 1 }] }
   ] },
   // Second muscle-building day: hinge first, single-leg squat, vertical push and pull.
   hypertrophy2: { name: 'Hypertrophy', blocks: [
