@@ -606,6 +606,14 @@ body.welcome-on .bar { display: none; }
 .welcome .lede { font-family: var(--f-mono); font-size: 12px; letter-spacing: .28em; text-transform: uppercase; color: rgba(242,243,238,.8); margin: 6px 0 26px; }
 .welcome .btn { width: 100%; background: #A8F03C; border-color: #A8F03C; color: #0B0C0B; text-transform: none; letter-spacing: 0; font-family: var(--f-body); font-weight: 700; font-size: 18px; min-height: 56px; }
 .welcome .btn.ghost { background: transparent; border-color: transparent; color: #C9CEC8; font-weight: 600; }
+.mail-f { display: flex; flex-direction: column; gap: 8px; width: 100%; margin: 8px 0; }
+.mail-f input { width: 100%; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; }
+.mail-b { display: flex; gap: 8px; }
+.mail-b .btn { flex: 1; }
+.welcome .mail-f input { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.25); color: #fff; }
+.welcome .mail-b .btn { min-height: 48px; font-size: 16px; }
+.welcome .mail-b .btn.ghost { border-color: rgba(255,255,255,.35); color: #fff; }
+.welcome .link { color: #C9CEC8; }
 @media (prefers-reduced-motion: reduce) { .welcome video { display: none; } }
 </style>
 
@@ -1971,7 +1979,7 @@ const store = { ref: null, tried: false };
 // Inside Claude the app saves to the Claude account. On its own website it uses Firebase instead.
 const FB_CFG = { apiKey: 'AIzaSyAOaXdJHlBlcXYWXzHTXbbxdlHbts_BigQ', authDomain: 'pushthru-63dcf.firebaseapp.com', projectId: 'pushthru-63dcf', storageBucket: 'pushthru-63dcf.firebasestorage.app', messagingSenderId: '1014435266866', appId: '1:1014435266866:web:0a67dfad6362274816572b' };
 const HOSTED = typeof location !== 'undefined' && (/github\.io$/.test(location.hostname) || /[?&]fb=1/.test(location.search));
-const fb = { ready: false, user: null, auth: null, db: null, busy: false, err: '', go: false };
+const fb = { ready: false, user: null, auth: null, db: null, busy: false, err: '', go: false, mail: { open: false, email: '' }, note: '' };
 const KEEP_WEEKS = 20;
 
 function localLoad() { try { const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
@@ -2260,11 +2268,64 @@ async function fbSignIn() {
   }
   fb.busy = false; render();
 }
+// Chat apps (Messenger, Instagram, WhatsApp...) open links in their own browser, where Google blocks sign-in.
+const INAPP = typeof navigator !== 'undefined' && /FBAN|FBAV|FB_IAB|Instagram|Messenger|WhatsApp|Snapchat|TikTok|musical_ly|Line\/|; wv\)/i.test(navigator.userAgent || '');
+const AUTH_MSG = {
+  'auth/invalid-email': 'That email address doesn\'t look right.',
+  'auth/missing-password': 'Type a password.',
+  'auth/weak-password': 'Use a password with at least 6 characters.',
+  'auth/email-already-in-use': 'There is already an account with this email. Tap "Sign in" instead.',
+  'auth/invalid-credential': 'Wrong email or password.',
+  'auth/wrong-password': 'Wrong email or password.',
+  'auth/user-not-found': 'No account with this email yet. Tap "Create account".',
+  'auth/too-many-requests': 'Too many tries. Wait a minute and try again.',
+  'auth/network-request-failed': 'No connection. Check your internet and try again.',
+  'auth/operation-not-allowed': 'Email sign-in isn\'t switched on yet.',
+  'auth/disallowed-useragent': 'Google sign-in doesn\'t work inside chat apps. Open the link in Safari or Chrome.',
+  'auth/web-storage-unsupported': 'This browser blocks sign-in. Open the link in Safari or Chrome, or use email.'
+};
+const authMsg = code => AUTH_MSG[code] || 'Sign-in didn\'t work (' + code + '). Try again, or use email.';
+// Email + password: works in every browser, also where Google sign-in is blocked.
+async function fbMail(mode) {
+  if (!fb.ready || fb.busy) return;
+  const em = (document.getElementById('fb-em') || {}).value || '', pw = (document.getElementById('fb-pw') || {}).value || '';
+  fb.mail.email = em.trim(); fb.err = ''; fb.note = '';
+  if (mode === 'reset') {
+    if (!fb.mail.email) { fb.err = 'auth/invalid-email'; render(); return; }
+    fb.busy = true; render();
+    try { await fb.auth.sendPasswordResetEmail(fb.mail.email); fb.note = 'Check your email for a link to set a new password.'; }
+    catch (e) { fb.err = (e && e.code) || 'error'; }
+    fb.busy = false; render(); return;
+  }
+  fb.busy = true; render();
+  try {
+    if (mode === 'up') await fb.auth.createUserWithEmailAndPassword(fb.mail.email, pw);
+    else await fb.auth.signInWithEmailAndPassword(fb.mail.email, pw);
+  } catch (e) { fb.err = (e && e.code) || 'error'; }
+  fb.busy = false; render();
+}
+function mailForm() {
+  const dis = fb.ready && !fb.busy ? '' : 'disabled';
+  return `<div class="mail-f">
+    <input id="fb-em" type="email" autocomplete="email" inputmode="email" placeholder="Email" value="${esc(fb.mail.email || '')}">
+    <input id="fb-pw" type="password" autocomplete="current-password" placeholder="Password (6+ characters)">
+    <div class="mail-b"><button class="btn" data-a="fb-mail-go" data-v="in" ${dis}>Sign in</button><button class="btn ghost" data-a="fb-mail-go" data-v="up" ${dis}>Create account</button></div>
+    <button class="link" data-a="fb-mail-go" data-v="reset" ${dis}>Forgot password?</button>
+  </div>`;
+}
+function authErr(dark) {
+  const col = dark ? '#C9CEC8' : 'var(--warn,#e5484d)';
+  if (fb.err === 'offline') return `<p class="small" style="color:${col}">Can't connect right now. Check your internet and reload the page.</p>`;
+  if (fb.err) return `<p class="small" style="color:${col}">${esc(authMsg(fb.err))}</p>`;
+  if (fb.note) return `<p class="small" style="color:${dark ? '#A8F03C' : 'var(--ink)'}">${esc(fb.note)}</p>`;
+  return '';
+}
 // Sign-in card: shown on the website (not inside Claude) when nobody is signed in.
 function signInCard(lead) {
   if (!HOSTED || fb.user) return '';
-  const err = fb.err === 'offline' ? `<p class="small" style="color:var(--warn,#e5484d)">Can't connect right now. Check your internet and reload the page.</p>` : fb.err ? `<p class="small" style="color:var(--warn,#e5484d)">Sign-in didn't work (${esc(fb.err)}). Try again, or open the app in Chrome or Safari.</p>` : '';
-  return `<div class="card"><p class="eyebrow">Save your plan</p><p class="small">${esc(lead)}</p>${err}<button class="btn block" data-a="fb-in" ${fb.ready && !fb.busy ? '' : 'disabled'}>${fb.busy ? 'Signing in…' : 'Sign in with Google'}</button></div>`;
+  const g = INAPP ? `<p class="small">Google sign-in doesn't work inside chat apps. Open this page in Safari or Chrome, or use email below.</p>` : `<button class="btn block" data-a="fb-in" ${fb.ready && !fb.busy ? '' : 'disabled'}>${fb.busy ? 'Signing in…' : 'Sign in with Google'}</button>`;
+  const mail = fb.mail.open || INAPP ? mailForm() : `<button class="link" data-a="fb-mail">Use email instead</button>`;
+  return `<div class="card"><p class="eyebrow">Save your plan</p><p class="small">${esc(lead)}</p>${authErr(false)}${g}${mail}</div>`;
 }
 
 // ---------- coach catalog (shared) ----------
@@ -2363,10 +2424,11 @@ function viewWelcome() {
     <div class="welcome-in">
       <h1><img class="wm-welcome" src="wordmark-white.png" alt="PushThru"></h1>
       <p class="lede">Train for your sport.</p>
-      ${HOSTED && !fb.user ? `<button class="btn block" data-a="fb-go" ${fb.ready && !fb.busy ? '' : 'disabled'}>${fb.busy ? 'Signing in…' : 'Continue with Google'}</button>
+      ${HOSTED && !fb.user ? `${INAPP ? `<p class="small" style="color:#C9CEC8">Google sign-in doesn't work inside chat apps. Open this page in Safari or Chrome, or use email.</p>` : `<button class="btn block" data-a="fb-go" ${fb.ready && !fb.busy ? '' : 'disabled'}>${fb.busy ? 'Signing in…' : 'Continue with Google'}</button>`}
+      ${fb.mail.open || INAPP ? mailForm() : `<button class="btn ghost block" data-a="fb-mail">Continue with email</button>`}
+      ${authErr(true)}
       <button class="btn ghost block" data-a="example">See an example</button>
-      <button class="btn ghost block" data-a="start" id="btn-start">Continue without an account</button>
-      ${fb.err ? `<p class="small" style="color:#C9CEC8">${fb.err === 'offline' ? "Can't connect right now. Check your internet and reload." : "Sign-in didn't work. Try again, or open the link in Chrome or Safari."}</p>` : ''}` : `<button class="btn block" data-a="start" id="btn-start">Build my plan</button>
+      <button class="btn ghost block" data-a="start" id="btn-start">Continue without an account</button>` : `<button class="btn block" data-a="start" id="btn-start">Build my plan</button>
       <button class="btn ghost block" data-a="example">See an example</button>`}
     </div>
   </section>`;
@@ -4102,6 +4164,8 @@ document.addEventListener('click', e => {
     case 'fb-in': fbSignIn(); break;
     case 'fb-go': fb.go = true; try { sessionStorage.setItem('pt-go', '1'); } catch (e) { /* ignore */ } fbSignIn(); break;
     case 'fb-out': if (fb.auth) fb.auth.signOut(); break;
+    case 'fb-mail': fb.mail.open = true; fb.err = ''; render(); { const x = document.getElementById('fb-em'); if (x) x.focus(); } break;
+    case 'fb-mail-go': if (!S.profile && !S.ui.onb) { fb.go = true; try { sessionStorage.setItem('pt-go', '1'); } catch (e) { /* ignore */ } } fbMail(v); break;
     case 'start':
       if (S.profile && S.profile.example) restoreBackup();
       startOnb(!!S.profile); render(); window.scrollTo(0, 0); break;
