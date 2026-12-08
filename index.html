@@ -179,6 +179,8 @@ body.resting main.wrap { padding-bottom: 180px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .banner { background: var(--mustard-soft); border: 1px solid var(--mustard); border-radius: var(--r); padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
 .banner p { flex: 1 1 220px; }
+.len-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.len-row .pill { min-height: 36px; padding: 0 12px; font-size: 14px; }
 
 /* onboarding */
 .progress { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
@@ -1573,10 +1575,10 @@ function genWeek(p, week, swaps, st) {
     }
     const contacts = capContacts(blocks, c);
     // Pre-game session max 40 min; the short power day of a muscle-building block max 45 min.
-    const mins = fitTime(blocks, tpl === T.primer ? (md1 ? 40 : 45) : (Number(p.mins) || 60) - (c.timeOver ? 10 : 0) - (c.bigGame ? 15 : 0), tpl);   // big game: shorter sessions
+    const mins = fitTime(blocks, tpl === T.primer ? (md1 ? 40 : 45) : (Number(st && st.len && st.len[week + ':' + di]) || Number(p.mins) || 60) - (c.timeOver ? 10 : 0) - (c.bigGame ? 15 : 0), tpl);   // big game: shorter sessions
     blocks.forEach((b, i) => { b.L = String.fromCharCode(65 + i); });
     const count = blocks.reduce((a, b) => a + b.items.length, 0);
-    return { type, title: tpl.name, blocks, count, contacts, mins, md1 };
+    return { type, title: tpl.name, blocks, count, contacts, mins, md1, capped: tpl === T.primer };
   });
   // Sessions the athlete moved to another day this week (content stays the same; another session on that day swaps places).
   const mv = (st && st.moves && st.moves[week]) || {};
@@ -1729,9 +1731,12 @@ function itemSecs(it) {
   else if (r.unit === 'min') work = r.hi * 60;
   else if (r.unit === 'm') work = 12;
   else work = (r.hi || 8) * 4 * sides;
-  return sets * (work + (it.rest || 0)) + 45;
+  // + about 1 min to get set up, + about 90 s of warm-up sets before a loaded lift.
+  const warmSets = ['strength', 'hypc', 'upper', 'power', 'contrast'].includes(it.kind) && it.vkey !== 'bodyweight' && /dumbbell|barbell|kettlebell|machine|cable|trap bar|landmine|weight plate/i.test(it.eq || '') ? 90 : 0;
+  return sets * (work + (it.rest || 0)) + 60 + warmSets;
 }
-const dayMins = blocks => Math.round(blocks.reduce((a, b) => a + b.items.reduce((s, it) => s + itemSecs(it), 0), 0) / 60);
+// + 5 min of easy bike, jog or skipping at the start of every warm-up.
+const dayMins = blocks => Math.round((blocks.reduce((a, b) => a + b.items.reduce((s, it) => s + itemSecs(it), 0), 0) + (blocks.some(b => b.title === 'Warm-up') ? 300 : 0)) / 60);
 // If a session runs over the athlete's time, drop the least important exercises first:
 // bonus work, extra mobility and drills, accessories and extra core, yielding holds, extra jumps, upper-body power.
 // Main lifts, the last jump and the last sprint are never dropped.
@@ -1959,7 +1964,7 @@ const EXAMPLE = { example: true, age: 17, sport: 'Soccer', season: 'off', weeks:
 // logs: { "week:day": { f: finishedAt | null, i: { exerciseName: { kg, r: [reps per set], t: [ticked sets] } } } }
 // checkins: [{ w, pain: [areas], feel: easy|right|hard, done, planned, at }]
 // levels: { category: { lv, clean } }   arch: totals from log weeks pruned to keep the save small
-const S = { profile: null, week: 1, swaps: {}, logs: {}, checkins: [], levels: {}, arch: null, tests: [], loads: [], loadBase: null, dayCtx: {}, ready: {}, plus: {}, bw: [], moves: {}, wk: {}, savedAt: '', saveState: 'none', backup: null,
+const S = { profile: null, week: 1, swaps: {}, logs: {}, checkins: [], levels: {}, arch: null, tests: [], loads: [], loadBase: null, dayCtx: {}, len: {}, ready: {}, plus: {}, bw: [], moves: {}, wk: {}, savedAt: '', saveState: 'none', backup: null,
   ui: { tab: 'today', day: 0, swapOpen: null, onb: null, confirmReset: false, checkin: null, ciResult: null } };
 const store = { ref: null, tried: false };
 // ---------- own website (GitHub Pages): Google sign-in + Firestore ----------
@@ -1972,17 +1977,17 @@ const KEEP_WEEKS = 20;
 function localLoad() { try { const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function localSave(doc) { try { localStorage.setItem(KEY, JSON.stringify(doc)); return true; } catch (e) { return false; } }
 function localClear() { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
-function clearState() { S.wk = {}; S.profile = null; S.week = 1; S.swaps = {}; S.logs = {}; S.checkins = []; S.levels = {}; S.arch = null; S.tests = []; S.loads = []; S.loadBase = null; S.dayCtx = {}; S.ready = {}; }
+function clearState() { S.wk = {}; S.profile = null; S.week = 1; S.swaps = {}; S.logs = {}; S.checkins = []; S.levels = {}; S.arch = null; S.tests = []; S.loads = []; S.loadBase = null; S.dayCtx = {}; S.len = {}; S.ready = {}; }
 function restoreBackup() {
   const b = S.backup; S.backup = null;
   if (!b || !b.profile) { clearState(); return; }
   applyDoc(b);
 }
-function makeDoc() { return { v: 2, profile: S.profile, week: S.week, swaps: S.swaps, logs: S.logs, checkins: S.checkins, levels: S.levels, arch: S.arch, tests: S.tests, loads: S.loads, loadBase: S.loadBase, dayCtx: S.dayCtx, ready: S.ready, plus: S.plus, bw: S.bw, moves: S.moves, wk: S.wk, savedAt: S.savedAt }; }
+function makeDoc() { return { v: 2, profile: S.profile, week: S.week, swaps: S.swaps, logs: S.logs, checkins: S.checkins, levels: S.levels, arch: S.arch, tests: S.tests, loads: S.loads, loadBase: S.loadBase, dayCtx: S.dayCtx, len: S.len, ready: S.ready, plus: S.plus, bw: S.bw, moves: S.moves, wk: S.wk, savedAt: S.savedAt }; }
 function applyDoc(d) {
   if (!d || !d.profile) return false;
   S.profile = d.profile; S.week = d.week || 1; S.swaps = d.swaps || {}; S.savedAt = d.savedAt || '';
-  S.logs = d.logs || {}; S.checkins = d.checkins || []; S.levels = d.levels || {}; S.arch = d.arch || null; S.tests = d.tests || []; S.loads = d.loads || []; S.loadBase = d.loadBase || null; S.dayCtx = d.dayCtx || {}; S.ready = d.ready || {}; S.plus = d.plus || {}; S.bw = d.bw || []; S.moves = d.moves || {}; S.wk = d.wk || {};
+  S.logs = d.logs || {}; S.checkins = d.checkins || []; S.levels = d.levels || {}; S.arch = d.arch || null; S.tests = d.tests || []; S.loads = d.loads || []; S.loadBase = d.loadBase || null; S.dayCtx = d.dayCtx || {}; S.len = d.len || {}; S.ready = d.ready || {}; S.plus = d.plus || {}; S.bw = d.bw || []; S.moves = d.moves || {}; S.wk = d.wk || {};
   return true;
 }
 
@@ -2075,7 +2080,7 @@ function stNow() {
   // Two or more workouts last week rated RPE 9-10: next week is easier, like a "too hard" check-in.
   const hardWeek = gym.filter(e => splitWD(e.src)[0] === S.week - 1 && e.rpe >= 9).length >= 2;
   const lastCi = S.checkins.find(x => x.w === S.week - 1);
-  return { next: lastCi ? lastCi.next : null, nextWeek: S.week, moves: S.moves, likes: fbs.likes, dislikes: fbs.dislikes, timeOver, hardWeek, levels: S.levels, pain: prev ? prev.pain : [], ease: !!(prev && (prev.feel === 'hard' || prev.sore === 'high')) || hardWeek, spike: !!(ls && ls.status === 'spike'), need: at && at.need, weak: at && at.weak, deload: fl.deload, comeback: fl.comeback };
+  return { next: lastCi ? lastCi.next : null, nextWeek: S.week, len: S.len, moves: S.moves, likes: fbs.likes, dislikes: fbs.dislikes, timeOver, hardWeek, levels: S.levels, pain: prev ? prev.pain : [], ease: !!(prev && (prev.feel === 'hard' || prev.sore === 'high')) || hardWeek, spike: !!(ls && ls.status === 'spike'), need: at && at.need, weak: at && at.weak, deload: fl.deload, comeback: fl.comeback };
 }
 function finishedCount(w) { return Object.keys(S.logs).filter(k => splitWD(k)[0] === w && S.logs[k].f).length; }
 function lastLog(name) {
@@ -2680,6 +2685,7 @@ function viewTodayFor(preview) {
         <p class="eyebrow">${[d.weekday != null ? WEEKDAYS[d.weekday].slice(0, 3) + ' ' + fmtDay(dayDate(S.week, d.weekday)) : 'Day ' + (S.ui.day + 1) + ' of ' + w.days.length, c.season === 'in' ? 'In-season' : 'Off-season', gameTxt, d.practice ? 'Practice day' : ''].filter(Boolean).map(esc).join(' · ')}</p>
         <h1 class="day-title${d.title.length > 14 ? ' long' : ''}">${esc(d.title)}</h1>
         <p class="muted">~${est} min · ${d.count} exercises${logging && hasWd ? ` · <button class="link move-l" data-a="move-open">Move workout</button>` : ''}</p>
+        ${logging && !d.capped ? (() => { const cur = Number(S.len[lk(S.week, S.ui.day)]) || Number(p.mins) || 60; return `<div class="len-row" role="group" aria-label="Workout length today"><span class="small muted">Time today:</span>${[45, 60, 75].map(m => `<button class="pill" data-a="len" data-v="${m}" aria-pressed="${d.mode !== 'short' && cur === m}">${m} min</button>`).join('')}</div>`; })() : ''}
       </div>
     </div>
     ${preview ? '' : `<button class="btn block go-btn" data-a="start-workout">${ICON.play}<span>${dayLog(S.week, S.ui.day) && dayLog(S.week, S.ui.day).f ? 'Open workout' : 'Start workout'}</span></button>`}
@@ -4174,6 +4180,8 @@ document.addEventListener('click', e => {
     }
     case 'unfinish': { const dl = dayLog(S.week, S.ui.day); if (dl) { dl.f = null; if (dl.fb) S.ui.rate = null; } S.loads = S.loads.filter(e => e.src !== lk(S.week, S.ui.day)); queueSave(); render(); break; }
     case 'mode': S.dayCtx[lk(S.week, S.ui.day)] = v; queueSave(); render(); break;
+    // Length for this one day only. Same as the profile setting = no override.
+    case 'len': { const k = lk(S.week, S.ui.day); if (Number(v) === (Number(S.profile.mins) || 60)) delete S.len[k]; else S.len[k] = Number(v); if (S.dayCtx[k] === 'short') delete S.dayCtx[k]; queueSave(); render(); break; }
     case 'load-add': S.ui.addLoad = { where: v, type: 'practice', ago: 0, min: 90, rpe: null }; render(); break;
     case 'lf': S.ui.addLoad[el.dataset.f] = el.dataset.f === 'type' ? v : Number(v); render(); break;
     case 'load-save': { const f = S.ui.addLoad; S.loads.push({ id: Date.now(), date: addDays(dateKey(new Date()), -f.ago), type: f.type, min: f.min, rpe: f.rpe }); S.ui.addLoad = null; queueSave(); render(); break; }
