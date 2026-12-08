@@ -2424,11 +2424,9 @@ function viewWelcome() {
     <div class="welcome-in">
       <h1><img class="wm-welcome" src="wordmark-white.png" alt="PushThru"></h1>
       <p class="lede">Train for your sport.</p>
-      ${HOSTED && !fb.user ? `${INAPP ? `<p class="small" style="color:#C9CEC8">Google sign-in doesn't work inside chat apps. Open this page in Safari or Chrome, or use email.</p>` : `<button class="btn block" data-a="fb-go" ${fb.ready && !fb.busy ? '' : 'disabled'}>${fb.busy ? 'Signing in…' : 'Continue with Google'}</button>`}
-      ${fb.mail.open || INAPP ? mailForm() : `<button class="btn ghost block" data-a="fb-mail">Continue with email</button>`}
-      ${authErr(true)}
+      ${HOSTED && !fb.user ? `<button class="btn block" data-a="start" id="btn-start">Build my plan</button>
       <button class="btn ghost block" data-a="example">See an example</button>
-      <button class="btn ghost block" data-a="start" id="btn-start">Continue without an account</button>` : `<button class="btn block" data-a="start" id="btn-start">Build my plan</button>
+      ${fb.mail.open ? `${INAPP ? '' : `<button class="btn ghost block" data-a="fb-go" ${fb.ready && !fb.busy ? '' : 'disabled'}>${fb.busy ? 'Signing in…' : 'Sign in with Google'}</button>`}${mailForm()}${authErr(true)}` : `<button class="link" data-a="fb-mail">I already have an account</button>`}` : `<button class="btn block" data-a="start" id="btn-start">Build my plan</button>
       <button class="btn ghost block" data-a="example">See an example</button>`}
     </div>
   </section>`;
