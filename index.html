@@ -1230,7 +1230,7 @@ function phaseRx(str, kind, mode, row, c) {
   if (!str || !row || (!BILAT.has(row.category) && !(c.foundation && kind === 'strength'))) return str;
   if (c.foundation) return kind === 'strength' ? (parseInt(str, 10) || c.big) + ' × 8–10' + (/\/ side/.test(str) ? ' / side' : '') : str;
   // In season (Maintain): 3-4 reps with a weight you could lift about 8 times, moved fast. Fresh legs, high bar speed.
-  if (c.season === 'in') return !c.dev && kind === 'strength' && mode === 'full' ? (parseInt(str, 10) || c.big) + ' × 3–4' : str;
+  if (c.season === 'in') return !c.dev && kind === 'strength' && mode === 'full' ? (parseInt(str, 10) || c.big) + ' × 4–6' : str;  // in-season main lifts: 4–6 reps at RPE 7 (changed 8 Dec)
   const young = Number(c.p && c.p.age) < 16;
   let reps = null;
   if (kind !== 'strength' || mode === 'bw') return str;   // bodyweight versions keep the sheet's reps
@@ -1342,7 +1342,7 @@ function phaseNote(kind, c, row, v) {
   if (c.foundation) return 'Tempo 2010: 2 s down, smooth up. Every rep the same';
   // In season: slow lowering only on days far from the game (3+ days before), fast tempo closer to it.
   // In season: no tempo changes through the season. Always 2 s down, up fast, so the athlete stays fresh for games.
-  if (c.season === 'in') return !c.dev && !c.foundation && row && BILAT.has(row.category) && v && v.k !== 'bodyweight' && v.eq !== 'Bodyweight' && !/^bodyweight/i.test(v.name) ? 'A weight you could lift ~8 times. Stop at 3–4, move it fast' : 'Tempo 20X0: 2 s down, then up fast';
+  if (c.season === 'in') return !c.dev && !c.foundation && row && BILAT.has(row.category) && v && v.k !== 'bodyweight' && v.eq !== 'Bodyweight' && !/^bodyweight/i.test(v.name) ? 'Stop with about 3 reps left (RPE 7). Move every rep fast' : 'Tempo 20X0: 2 s down, then up fast';
   return METHODS[c.phase.method].note;
 }
 
@@ -1675,7 +1675,7 @@ const ELASTIC_BONUS = { cats: ['Pogos & ankle stiffness', 'Vertical jumps', 'Hor
 // Jumps, sprints, throws and max-effort isometrics have no RPE: every rep is maximum intent.
 function rpeTarget(kind, mode, level, c) {
   let r = null;
-  if (kind === 'strength' && c.season === 'in' && !c.dev && !c.foundation && mode !== 'explosive') r = [5, 6];   // in season: submaximal, fast
+  if (kind === 'strength' && c.season === 'in' && !c.dev && !c.foundation && mode !== 'explosive') r = [7, 7];   // in season: RPE 7, moved fast
   else if (kind === 'strength') r = mode === 'explosive' ? [6, 7] : level === 1 || (c.season === 'off' && (c.phase.method === 'ecc' || c.phase.method === 'base')) ? [6, 7] : [7, 8];   // eccentric phase: more reps, a bit lighter
   else if (kind === 'hypc' || kind === 'hyp') r = c.exp === 0 ? [7, 8] : [8, 9];
   else if (kind === 'upper' || kind === 'core' || kind === 'dur' || kind === 'yiso' || kind === 'safeCore' || kind === 'safeStrength') r = [7, 8];
@@ -3536,13 +3536,13 @@ function viewItem(it, id, logging) {
   it = withPlus(it);
   const open = !!(S.ui.open && S.ui.open[it.name]);
   const nm = esc(it.name);
-  const effort = it.rpe ? `<button class="tag rpe" data-a="rpe-help" aria-expanded="${S.ui.rpeHelp === it.name}" data-n="${nm}">RPE ${it.rpe[0]}–${it.rpe[1]}</button>`
+  const effort = it.rpe ? `<button class="tag rpe" data-a="rpe-help" aria-expanded="${S.ui.rpeHelp === it.name}" data-n="${nm}">RPE ${it.rpe[0] === it.rpe[1] ? it.rpe[0] : it.rpe[0] + '–' + it.rpe[1]}</button>`
     : it.intent ? `<button class="tag intent" data-a="rpe-help" aria-expanded="${S.ui.rpeHelp === it.name}" data-n="${nm}">Intent 10/10</button>` : '';
   const phase = it.note && !it.pair ? `<span class="tag hot">${esc(it.note)}</span>` : '';
   const pairTag = it.toPair === 'superset' ? '<span class="tag hot">Superset: go straight to the next exercise</span>' : it.toPair ? '<span class="tag hot">No rest: jump straight after</span>' : '';
   const line = [phase, pairTag, effort].filter(Boolean).join('');
   const help = (it.intent && S.ui.rpeHelp === it.name ? `<div class="rpe-help intent-help"><p><b>Intent 10/10: maximum speed on every rep.</b> ${it.kind === 'iso' ? 'Push or pull as hard as you can for the whole hold. Nothing moves, but you give everything.' : 'Jump as high, throw as hard or move the weight as fast as you possibly can.'}</p><ul><li>Take the full rest so every rep is fresh.</li><li>Stop the set if you get slower or your landings get loud.</li><li>Quality beats reps: 3 fast reps are worth more than 5 slow ones.</li></ul></div>` : '')
-    + (it.rpe && S.ui.rpeHelp === it.name ? `<div class="rpe-help"><p><b>RPE = how hard a set felt</b>, from 1 to 10. Aim for ${it.rpe[0]}–${it.rpe[1]} on this exercise.</p><ul><li><b>10</b>: no more reps possible</li><li><b>9</b>: 1 more rep in the tank</li><li><b>8</b>: 2 more reps</li><li><b>7</b>: 3 more reps, still fast</li><li><b>6</b>: easy and fast</li></ul></div>` : '');
+    + (it.rpe && S.ui.rpeHelp === it.name ? `<div class="rpe-help"><p><b>RPE = how hard a set felt</b>, from 1 to 10. Aim for ${it.rpe[0] === it.rpe[1] ? it.rpe[0] : it.rpe[0] + '–' + it.rpe[1]} on this exercise.</p><ul><li><b>10</b>: no more reps possible</li><li><b>9</b>: 1 more rep in the tank</li><li><b>8</b>: 2 more reps</li><li><b>7</b>: 3 more reps, still fast</li><li><b>6</b>: easy and fast</li></ul></div>` : '');
   let details = '';
   if (open) {
     const chips = [];
