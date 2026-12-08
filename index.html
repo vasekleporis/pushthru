@@ -2668,7 +2668,8 @@ function viewTodayFor(preview) {
   const near = (x, list) => list.reduce((a, y) => Math.abs(y - x) < Math.abs(a - x) ? y : a, list[0]);
   const est = d.mode === 'short' ? 20 : d.mins ? Math.max(20, Math.round(d.mins / 5) * 5) : near(d.count * 4, [30, 45, 60, 75, 90]);
   const overview = d.blocks.filter(b => b.items.length).map(b => `<li><span>${esc(b.title)}</span><span class="muted">${b.items.length} ${b.items.length === 1 ? 'exercise' : 'exercises'}</span></li>`).join('');
-  const modeLine = mode !== 'normal' ? `<p class="mode-line"><b>${esc(modeInfo[1])}.</b> ${esc(modeInfo[2])}</p>` : '';
+  // A changed day (shorter, lighter, game tomorrow...) can always be switched back to the full workout.
+  const modeLine = mode !== 'normal' ? `<p class="mode-line"><b>${esc(modeInfo[1])}.</b> ${esc(modeInfo[2])}${logging ? ` <button class="link" data-a="mode" data-v="normal">Back to the full workout</button>` : ''}</p>` : '';
   return `
   <section class="today-top">
     ${p.example ? '' : `<div class="wk-nav"><button class="wk-b" data-a="vweek" data-v="-1" aria-label="Previous week" ${S.week <= 1 ? 'disabled' : ''}>‹</button><span><b>${esc(fmtDay(dayDate(S.week, 0)))} – ${esc(fmtDay(dayDate(S.week, 6)))}</b></span><button class="wk-b" data-a="vweek" data-v="1" aria-label="Next week" ${S.week >= MAX_WEEK ? 'disabled' : ''}>›</button></div>`}
