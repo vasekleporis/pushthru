@@ -976,16 +976,15 @@ const T = {
     ] },
     { L: 'D', title: 'Durability', slots: [{ cats: DUR, n: 1, kind: 'dur', cycle: 'dur' }] }
   ] },
-  // In-season recovery day: everything easy (effort 5-6/10). Mobility, light accessories, then Zone 2. No holds: they get hard and this day should freshen you up.
+  // In-season recovery day: everything easy. Mobility, then Zone 2 cardio (accessories removed 8 Dec: keep it simple). No holds: they get hard and this day should freshen you up.
   // Short mobility & activation day (in season, 4 days a week): about 20 minutes, nothing tiring.
   mobility: { name: 'Mobility', blocks: [
     { L: 'A', title: 'Mobility', slots: [{ pool: MOB, n: 4, kind: 'mob' }] },
     { L: 'B', title: 'Activation', sub: 'Easy effort · wake the muscles up, don\'t tire them', slots: [{ cats: REC_DUR, n: 2, kind: 'dur', lv: 1, cycle: 'rdur' }] }
   ] },
   recovery: { name: 'Cardio + Recovery', blocks: [
-    { L: 'A', title: 'Mobility', slots: [{ pool: MOB, n: 3, kind: 'mob' }] },
-    { L: 'B', title: 'Light accessories', sub: 'Easy effort · stop well before it gets hard', slots: [{ cats: REC_DUR, n: 2, kind: 'dur', lv: 1, cycle: 'rdur' }] },
-    { L: 'C', title: 'Zone 2 cardio', sub: 'Easy pace, you can still talk · bike or rower is easier on the legs than running', slots: [{ pool: ['Conditioning'], n: 1, kind: 'cond' }] }
+    { L: 'A', title: 'Mobility', slots: [{ pool: MOB, n: 4, kind: 'mob' }] },
+    { L: 'B', title: 'Zone 2 cardio', sub: 'Easy pace, you can still talk · bike or rower is easier on the legs than running', slots: [{ pool: ['Conditioning'], n: 1, kind: 'cond' }] }
   ] }
 };
 
