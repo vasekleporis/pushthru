@@ -2021,6 +2021,21 @@ async function flushSave() {
   renderStatus();
   if (savePending) { savePending = false; flushSave(); }
 }
+async function deleteAccount() {
+  const u = fb.user; if (!u) return;
+  S.ui.delMsg = 'Deleting…'; render();
+  try {
+    if (fb.db) await fb.db.collection('users').doc(u.uid).delete();
+    await u.delete();
+    store.ref = null; clearState(); localClear(); S.savedAt = ''; S.saveState = 'none';
+    S.ui.delMsg = 'Your account and data are deleted.'; S.ui.tab = 'today';
+  } catch (e) {
+    S.ui.delMsg = e && e.code === 'auth/requires-recent-login'
+      ? 'For safety, sign out, sign in again and then delete your account.'
+      : 'Something went wrong. Try again, or email us and we\'ll delete it for you.';
+  }
+  render(); window.scrollTo(0, 0);
+}
 async function resetStore() {
   localClear();
   if (store.ref) { try { await store.ref.delete(); } catch (e) { /* ignore */ } }
@@ -2494,11 +2509,12 @@ function viewOnb() {
     <div class="cg-b" role="group" aria-label="Quick pick">${EQUIP.map(e => `<button class="pill" data-a="kitp" data-v="${e.v}" aria-pressed="${same(d.kit, KIT_PRESET[e.v])}">${esc(e.label)}</button>`).join('')}</div>
     <div class="kit" role="group" aria-label="Equipment">${KIT.map(x => `<button class="kit-i" data-a="kit" data-v="${x.k}" aria-pressed="${d.kit.includes(x.k)}"><span class="kit-c" aria-hidden="true">${d.kit.includes(x.k) ? ICON.check : ''}</span>${esc(x.label)}</button>`).join('')}</div>`;
   } else if (st.type === 'multi') {
-    const none = d.injuries.length === 0;
-    body = `<div class="opts" role="group" aria-label="Injuries">
+    const none = d.injuries.length === 0, ok = !!d.injConsent;
+    body = `<label class="check" for="q-injc"><input type="checkbox" id="q-injc" ${ok ? 'checked' : ''}><span>I agree that PushThru uses my injury answers to adjust my training. You can withdraw this any time by editing your answers.</span></label>
+    <div class="opts" role="group" aria-label="Injuries">
       <button class="opt" data-a="inj" data-v="none" aria-pressed="${none}"><b>No injuries</b></button>
-      ${AREAS.map(a => `<button class="opt" data-a="inj" data-v="${esc(a)}" aria-pressed="${d.injuries.includes(a)}"><b>${esc(cap(a))}</b></button>`).join('')}
-    </div><p class="small muted">Pick all that apply. Exercises that load these areas are left out of your plan.</p>`;
+      ${AREAS.map(a => `<button class="opt" data-a="inj" data-v="${esc(a)}" aria-pressed="${d.injuries.includes(a)}" ${ok ? '' : 'disabled'}><b>${esc(cap(a))}</b></button>`).join('')}
+    </div><p class="small muted">${ok ? 'Pick all that apply. Exercises that load these areas are left out of your plan.' : 'Tick the box to pick injured areas. Without it you get the standard plan.'}</p>`;
   } else if (st.type === 'rank') {
     if (d.ranking.includes(DUR_Q)) d.ranking = d.ranking.filter(x => x !== DUR_Q).concat(DUR_Q);   // shown: the 5 goals; injury prevention is built in
     const sp = d.sport && d.sport !== 'Other' ? profileOf(d.sport) : null;
@@ -2506,7 +2522,7 @@ function viewOnb() {
     <ol class="rank">${d.ranking.filter(q => q !== DUR_Q).map((q, i) => `<li><span class="pos">${i + 1}</span><span>${esc(ql(q))}</span>
       <span class="mv"><button data-a="rank" data-v="${i}" data-dir="-1" aria-label="Move ${esc(ql(q))} up" ${i === 0 ? 'disabled' : ''}>↑</button><button data-a="rank" data-v="${i}" data-dir="1" aria-label="Move ${esc(ql(q))} down" ${i === d.ranking.filter(x => x !== DUR_Q).length - 1 ? 'disabled' : ''}>↓</button></span></li>`).join('')}</ol>`;
   } else if (st.type === 'safety') {
-    const minor = Number(d.age) < 18;
+    const minor = Number(d.age) < 18, kid = Number(d.age) < 16;
     body = `<ul class="rules">
       <li>This plan is general training guidance, not medical advice.</li>
       <li>Stop any exercise that causes pain, and see a physio or doctor if it continues.</li>
@@ -2514,8 +2530,9 @@ function viewOnb() {
       <li>Your plan is a blueprint, not a rulebook. Swap exercises, train lighter or move days whenever you need to.</li>
       ${minor ? '<li><b>You\'re under 18:</b> train with a parent\'s or coach\'s knowledge.</li>' : ''}
     </ul>
-    <label class="check" for="q-safe"><input type="checkbox" id="q-safe" ${o.safe ? 'checked' : ''}><span>I understand and I'll train safely.</span></label>`;
-    next = o.safe;
+    <label class="check" for="q-safe"><input type="checkbox" id="q-safe" ${o.safe ? 'checked' : ''}><span>I understand and I'll train safely.</span></label>
+    ${kid ? `<label class="check" for="q-parent"><input type="checkbox" id="q-parent" ${o.parent ? 'checked' : ''}><span>You're under 16, so a parent or guardian needs to agree. <b>Parent or guardian:</b> I've read this and I agree that my child uses PushThru.</span></label>` : ''}`;
+    next = o.safe && (!kid || o.parent);
   }
   const hintTxt = st.hint ? st.hint(d) : null;
   if (hintTxt) body += `<p class="small">${esc(hintTxt)}</p>`;
@@ -4060,6 +4077,10 @@ function viewProfile() {
   ${p.example ? '' : signInCard('Sign in so your plan is saved to your account and works on any phone.')}
   ${HOSTED && fb.user ? '<button class="btn ghost block" data-a="fb-out">Sign out</button>' : ''}
   ${reset}
+  ${HOSTED && fb.user ? (S.ui.confirmDel
+    ? `<div class="banner"><p><b>Delete your account?</b> Your account, answers, plan and logs are deleted for good.</p><div class="btn-row"><button class="btn" data-a="acct-del-yes">Delete account</button><button class="btn ghost" data-a="acct-del-no">Keep</button></div></div>`
+    : '<button class="link" data-a="acct-del">Delete my account</button>') : ''}
+  ${S.ui.delMsg ? `<p class="small">${esc(S.ui.delMsg)}</p>` : ''}
   ${p.example ? '' : (() => { const at = athleteType(lastTest()); return `<div class="card"><p class="eyebrow">Athlete type · beta</p>${at ? `<p><b>${esc(TYPE_INFO[at.type].name)}</b> · ${esc(TYPE_INFO[at.type].line)}</p><p class="small muted">From your test in week ${lastTest().w}.</p>` : '<p class="small muted">Not tested yet. The tests show if you need more strength or more springiness.</p>'}<button class="btn ghost block" data-a="test-start">${at ? 'Retest' : 'Do the tests'}</button></div>`; })()}
   ${p.example ? '' : `<div class="card"><p class="eyebrow">Testing tools</p><p class="small muted">For trying the prototype. Moves the plan without a check-in. Logs and levels stay as they are.</p>
     <div class="btn-row"><button class="btn ghost" data-a="skipweek" data-v="-1" ${S.week <= 1 ? 'disabled' : ''}>Back a week</button><button class="btn ghost" data-a="skipweek" data-v="1" ${S.week >= MAX_WEEK ? 'disabled' : ''}>Skip a week</button></div></div>`}
@@ -4326,6 +4347,9 @@ document.addEventListener('click', e => {
       if (S.profile.example) { restoreBackup(); S.ui.tab = 'today'; render(); window.scrollTo(0, 0); break; }
       S.ui.confirmReset = true; render(); break;
     case 'reset-no': S.ui.confirmReset = false; render(); break;
+    case 'acct-del': S.ui.confirmDel = true; S.ui.delMsg = ''; render(); break;
+    case 'acct-del-no': S.ui.confirmDel = false; render(); break;
+    case 'acct-del-yes': S.ui.confirmDel = false; deleteAccount(); break;
     case 'reset-yes':
       S.ui.confirmReset = false; clearState(); S.savedAt = ''; S.saveState = 'none';
       resetStore().then(renderStatus); render(); window.scrollTo(0, 0); break;
@@ -4348,6 +4372,7 @@ document.addEventListener('click', e => {
       render(); if (v === 'none') setTimeout(() => { if (S.ui.onb === o) { o.i = Math.min(o.i + 1, stepsFor(o.d).length - 1); render(); window.scrollTo(0, 0); } }, 160); break;
     }
     case 'inj':
+      if (v !== 'none' && !o.d.injConsent) break;
       if (v === 'none') o.d.injuries = [];
       else o.d.injuries = o.d.injuries.includes(v) ? o.d.injuries.filter(x => x !== v) : o.d.injuries.concat(v);
       render(); if (v === 'none') setTimeout(() => { if (S.ui.onb === o) { o.i = Math.min(o.i + 1, stepsFor(o.d).length - 1); render(); window.scrollTo(0, 0); } }, 160); break;
@@ -4385,7 +4410,11 @@ document.addEventListener('change', e => {
     return;
   }
   if (x.classList && x.classList.contains('kg')) { woCheck(); return; }
-  if (e.target.id === 'q-safe' && S.ui.onb) { S.ui.onb.safe = e.target.checked; const b = $('btn-next'); if (b) b.disabled = !e.target.checked; }
+  if ((e.target.id === 'q-safe' || e.target.id === 'q-parent') && S.ui.onb) {
+    const o = S.ui.onb; if (e.target.id === 'q-safe') o.safe = e.target.checked; else o.parent = e.target.checked;
+    const b = $('btn-next'); if (b) b.disabled = !(o.safe && (Number(o.d.age) >= 16 || o.parent));
+  }
+  if (e.target.id === 'q-injc' && S.ui.onb) { S.ui.onb.d.injConsent = e.target.checked; if (!e.target.checked) S.ui.onb.d.injuries = []; render(); }
 });
 function updateMeter() {
   const el = $('meter'); if (!el) return;
